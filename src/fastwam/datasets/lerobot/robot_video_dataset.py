@@ -22,6 +22,30 @@ logger = get_logger(__name__)
 
 DEFAULT_PROMPT = "A video recorded from a robot's point of view executing the following instruction: {task}"
 
+def compose_robotwin_views(video):
+    """Tile three RGB sequences as head above left and right wrists."""
+    cam_top = transforms_F.resize(
+        video[0],
+        size=[256, 320],
+        interpolation=transforms_F.InterpolationMode.BILINEAR,
+        antialias=True,
+    )  # [T_video, C, 256, 320]
+    cam_left = transforms_F.resize(
+        video[1],
+        size=[128, 160],
+        interpolation=transforms_F.InterpolationMode.BILINEAR,
+        antialias=True,
+    )  # [T_video, C, 128, 160]
+    cam_right = transforms_F.resize(
+        video[2],
+        size=[128, 160],
+        interpolation=transforms_F.InterpolationMode.BILINEAR,
+        antialias=True,
+    )  # [T_video, C, 128, 160]
+    bottom = torch.cat([cam_left, cam_right], dim=-1)  # [T_video, C, 128, 320]
+    return torch.cat([cam_top, bottom], dim=-2)  # [T_video, C, 384, 320]
+
+
 class RobotVideoDataset(torch.utils.data.Dataset):
     base_dataset_cls = BaseLerobotDataset
 
@@ -113,9 +137,9 @@ class RobotVideoDataset(torch.utils.data.Dataset):
             else:
                 dataset_stats = load_dataset_stats_from_json(pretrained_norm_stats)
                 logger.info(f"Using dataset stats: {pretrained_norm_stats}")
-                if PartialState().is_main_process:
-                    work_dir = misc.get_work_dir()
-                    save_dataset_stats_to_json(dataset_stats, os.path.join(work_dir, "dataset_stats.json"))
+                stats_output = os.path.join(misc.get_work_dir(), "dataset_stats.json")
+                if PartialState().is_main_process and os.path.realpath(pretrained_norm_stats) != os.path.realpath(stats_output):
+                    save_dataset_stats_to_json(dataset_stats, stats_output)
 
             processor.set_normalizer_from_stats(dataset_stats)
             self.lerobot_dataset.set_processor(processor)
@@ -170,26 +194,7 @@ class RobotVideoDataset(torch.utils.data.Dataset):
                 raise ValueError(
                     f"`concat_multi_camera='robotwin'` requires exactly 3 cameras, got {num_cameras}"
                 )
-            cam_top = transforms_F.resize(
-                video[0],
-                size=[256, 320],
-                interpolation=transforms_F.InterpolationMode.BILINEAR,
-                antialias=True,
-            )  # [T_video, C, 256, 320]
-            cam_left = transforms_F.resize(
-                video[1],
-                size=[128, 160],
-                interpolation=transforms_F.InterpolationMode.BILINEAR,
-                antialias=True,
-            )  # [T_video, C, 128, 160]
-            cam_right = transforms_F.resize(
-                video[2],
-                size=[128, 160],
-                interpolation=transforms_F.InterpolationMode.BILINEAR,
-                antialias=True,
-            )  # [T_video, C, 128, 160]
-            bottom = torch.cat([cam_left, cam_right], dim=-1)  # [T_video, C, 128, 320]
-            video = torch.cat([cam_top, bottom], dim=-2)  # [T_video, C, 384, 320]
+            video = compose_robotwin_views(video)
         elif num_cameras > 1:
             if self.concat_multi_camera == "horizontal":
                 video = torch.cat([video[i] for i in range(num_cameras)], dim=-1)  # [T_video, C, H, num_cameras*W]

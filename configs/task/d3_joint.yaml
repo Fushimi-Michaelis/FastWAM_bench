@@ -1,0 +1,8 @@
+# @package _global_
+defaults:
+  - override /data: d3
+  - override /model: fastwam_joint
+  - _self_
+
+model:
+  load_text_encoder: false

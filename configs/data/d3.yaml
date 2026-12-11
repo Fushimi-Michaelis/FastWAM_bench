@@ -1,0 +1,36 @@
+defaults:
+  - robotwin
+  - _self_
+
+train:
+  _target_: fastwam.datasets.lerobot.d3.D3VideoDataset
+  dataset_dirs: ["${oc.env:D3_FASTWAM_TRAIN}"]
+  shape_meta:
+    images:
+      - {key: cam_head, raw_shape: [3, 480, 640], shape: [3, 240, 320]}
+      - {key: cam_left_wrist, raw_shape: [3, 480, 640], shape: [3, 240, 320]}
+      - {key: cam_right_wrist, raw_shape: [3, 480, 640], shape: [3, 240, 320]}
+    action: [{key: default, raw_shape: 55, shape: 55}]
+    state: [{key: default, raw_shape: 55, shape: 55}]
+  num_frames: 41
+  action_video_freq_ratio: 5
+  val_set_proportion: 0
+  pretrained_norm_stats: null
+  use_text_embed_cache: true
+  text_embedding_cache_dir: ${oc.env:D3_FASTWAM_CACHE,./data/text_embeds_cache/d3}
+  processor:
+    action_output_dim: 55
+    proprio_output_dim: 55
+
+val:
+  _target_: fastwam.datasets.lerobot.d3.D3VideoDataset
+  dataset_dirs: ["${oc.env:D3_FASTWAM_HELD_OUT}"]
+  training_dirs: ${data.train.dataset_dirs}
+  shape_meta: ${data.train.shape_meta}
+  num_frames: ${data.train.num_frames}
+  action_video_freq_ratio: ${data.train.action_video_freq_ratio}
+  val_set_proportion: 0
+  pretrained_norm_stats: null
+  use_text_embed_cache: ${data.train.use_text_embed_cache}
+  text_embedding_cache_dir: ${data.train.text_embedding_cache_dir}
+  processor: ${data.train.processor}
