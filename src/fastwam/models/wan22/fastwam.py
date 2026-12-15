@@ -5,6 +5,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from PIL import Image
 
+from fastwam.utils.temporal import validate_action_video_alignment
 from fastwam.utils.logging_config import get_logger
 
 from .action_dit import ActionDiT
@@ -307,10 +308,7 @@ class FastWAM(torch.nn.Module):
         if action.ndim != 3:
             raise ValueError(f"`sample['action']` must be 3D [B, T, a_dim], got shape {tuple(action.shape)}")
         action_horizon = int(action.shape[1])
-        if action_horizon % (num_frames - 1) != 0:
-            raise ValueError(
-                f"`sample['action']` temporal dimension must be divisible by video transitions ({num_frames - 1}), got {action_horizon}"
-            )
+        validate_action_video_alignment(action_horizon, num_frames, self.vae.temporal_downsample_factor)
 
         action_is_pad = sample.get("action_is_pad", None)
         if action_is_pad is not None:

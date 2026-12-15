@@ -14,6 +14,7 @@ from hydra.utils import instantiate
 from .base_lerobot_dataset import BaseLerobotDataset
 from .utils.normalizer import save_dataset_stats_to_json, load_dataset_stats_from_json
 from ..dataset_utils import ResizeSmallestSideAspectPreserving, CenterCrop, Normalize
+from fastwam.utils.temporal import validate_action_video_alignment, video_sample_indices
 from fastwam.utils.logging_config import get_logger
 from fastwam.utils import misc, pytorch_utils
 from accelerate import PartialState
@@ -64,7 +65,7 @@ class RobotVideoDataset(torch.utils.data.Dataset):
         val_set_proportion=0.05,
         is_training_set=False,
         global_sample_stride=1,
-        action_video_freq_ratio: int = 1,
+        action_video_freq_ratio: float = 1,
         skip_padding_as_possible: bool = False,
         max_padding_retry: int = 3,
         concat_multi_camera: str = "horizontal", # "horizontal", "vertical", "robotwin", or None
@@ -88,11 +89,7 @@ class RobotVideoDataset(torch.utils.data.Dataset):
         self.num_frames = num_frames
         self.action_video_freq_ratio = action_video_freq_ratio
         
-        assert (num_frames - 1) % self.action_video_freq_ratio == 0, \
-            f"num_frames-1 must be divisible by action_video_freq_ratio, got {num_frames - 1} and {self.action_video_freq_ratio}"
-        assert ((num_frames - 1) // self.action_video_freq_ratio) % 4 == 0, \
-            f"video frames must be divisible by 4 for tokenization, got {(num_frames - 1) // self.action_video_freq_ratio}"
-        self.video_sample_indices = list(range(0, num_frames, self.action_video_freq_ratio))
+        self.video_sample_indices = video_sample_indices(num_frames, action_video_freq_ratio)
 
         self.camera_key = camera_key
         self.lerobot_dataset._set_return_images(True)
@@ -220,12 +217,7 @@ class RobotVideoDataset(torch.utils.data.Dataset):
         #   proprio: [num_frames, proprio_dim] # start from t0 to the last frame, aligned with video frames
         action = sample["action"] # [T-1, action_dim]
         proprio = sample["proprio"][:-1, :] # [T-1, state_dim]， to align with action
-        if video.shape[1] <= 1:
-            raise ValueError(f"`video` must have at least 2 frames, got shape {tuple(video.shape)}")
-        if action.shape[0] % (video.shape[1] - 1) != 0:
-            raise ValueError(
-                f"`action` horizon must be divisible by `video` transitions, got {action.shape[0]} and {video.shape[1] - 1}"
-            )
+        validate_action_video_alignment(action.shape[0], video.shape[1])
 
         task = sample["instruction"]
         

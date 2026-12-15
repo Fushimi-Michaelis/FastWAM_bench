@@ -12,8 +12,8 @@ train:
       - {key: cam_right_wrist, raw_shape: [3, 480, 640], shape: [3, 240, 320]}
     action: [{key: default, raw_shape: 55, shape: 55}]
     state: [{key: default, raw_shape: 55, shape: 55}]
-  num_frames: 41
-  action_video_freq_ratio: 5
+  num_frames: 51
+  action_video_freq_ratio: 6.25  # 50 actions and 8 video intervals per second
   val_set_proportion: 0
   pretrained_norm_stats: null
   use_text_embed_cache: true

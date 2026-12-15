@@ -1,4 +1,4 @@
-"""D3 absolute actions and three synced RGB views on the 40 Hz clock."""
+"""D3 absolute actions and three synced RGB views on the 50 Hz clock."""
 import json
 from pathlib import Path
 
@@ -14,8 +14,8 @@ class D3LeRobotDataset(BaseLerobotDataset):
     def __init__(self, dataset_dirs, **kwargs):
         for root in dataset_dirs:
             info = json.loads((Path(root) / "meta/info.json").read_text())
-            if info["fps"] != 40:
-                raise ValueError(f"Expected 40 Hz D3 data at {root}")
+            if info["fps"] != 50:
+                raise ValueError(f"Expected 50 Hz D3 data at {root}")
             for key in ("action", "observation.state"):
                 if info["features"][key]["shape"] != [55]:
                     raise ValueError(f"Expected 55 coordinates in {root}: {key}")
@@ -51,6 +51,9 @@ class D3VideoDataset(RobotVideoDataset):
         roots = {Path(path).resolve() for path in dataset_dirs}
         if len(roots) != len(dataset_dirs) or roots.intersection(Path(p).resolve() for p in training_dirs):
             raise ValueError("Expected distinct directories for D3 training and held-out episodes")
+        if (kwargs.get("num_frames") != 51 or kwargs.get("action_video_freq_ratio") != 6.25
+                or kwargs.get("global_sample_stride", 1) != 1):
+            raise ValueError("Expected 50 consecutive D3 actions and 9 video frames")
         super().__init__(dataset_dirs=dataset_dirs, **kwargs)
 
     def _get(self, idx):

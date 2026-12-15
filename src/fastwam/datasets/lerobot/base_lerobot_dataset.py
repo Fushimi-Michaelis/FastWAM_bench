@@ -7,6 +7,7 @@ from .lerobot.lerobot_dataset import LeRobotDatasetMetadata, MultiLeRobotDataset
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import traceback
+from fastwam.utils.temporal import video_sample_indices
 from fastwam.utils.logging_config import get_logger
 from .processors.base_processor import BaseProcessor
 
@@ -37,7 +38,7 @@ class BaseLerobotDataset(torch.utils.data.Dataset):
 
         # sampling
         global_sample_stride: int = 1,
-        image_subsample_stride: int = 1,
+        image_subsample_stride: float = 1,
         tolerance_s: Optional[float] = None,
         video_backend: Optional[str] = None,
     ):
@@ -73,14 +74,15 @@ class BaseLerobotDataset(torch.utils.data.Dataset):
         self.state_meta = shape_meta["state"]
         self.action_meta = shape_meta["action"]
 
+        image_indices = (
+            video_sample_indices(obs_size, self.image_subsample_stride) if self.presample_images else range(obs_size)
+        )
         delta_timestamps = {}
         for meta in self.image_meta:
             key = meta["key"]
             meta["lerobot_key"] = f"observation.images.{key}" if key != "default" else "observation.images"
-            image_stride = self.image_subsample_stride if self.presample_images else 1
             delta_timestamps[meta["lerobot_key"]] = [
-                (t * global_sample_stride) / fps
-                for t in range(-past_obs_size, -past_obs_size + obs_size, image_stride)
+                (t * global_sample_stride) / fps for t in image_indices
             ]
         
         for meta in self.state_meta:

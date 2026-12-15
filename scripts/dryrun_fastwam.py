@@ -20,6 +20,8 @@ import torch
 from hydra.utils import instantiate
 from omegaconf import DictConfig, OmegaConf
 
+from fastwam.utils.temporal import video_sample_indices
+
 
 logger = logging.getLogger(__name__)
 
@@ -155,10 +157,8 @@ def main(cfg: DictConfig) -> None:
     }
     infer_parameters = inspect.signature(model.infer_action).parameters
     if "num_video_frames" in infer_parameters:
-        infer_kwargs["num_video_frames"] = (
-            (int(cfg.data.train.num_frames) - 1)
-            // int(cfg.data.train.action_video_freq_ratio)
-            + 1
+        infer_kwargs["num_video_frames"] = len(
+            video_sample_indices(cfg.data.train.num_frames, cfg.data.train.action_video_freq_ratio)
         )
     if "action_infer_mode" in infer_parameters:
         infer_kwargs["action_infer_mode"] = str(dryrun.action_infer_mode)
